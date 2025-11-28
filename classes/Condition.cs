@@ -20,6 +20,7 @@ public partial class ConditionExpression
                 conditionSymbol = conditionSymbol,
                 secondValue = secondValue.infos
             };
+            Program.DebugPrint($"Condition created. FirstValue: {firstValue.type} ({firstValue.preProcessedValue ?? firstValue.localVarName}), ConditionSymbol: {conditionSymbol}, SecondValue: {secondValue.type} ({secondValue.preProcessedValue ?? secondValue.localVarName})");
         }
         else
         {

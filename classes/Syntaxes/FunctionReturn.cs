@@ -2,9 +2,9 @@ using System.Text.RegularExpressions;
 
 public partial class FunctionReturn : ExpressionTemplate
 {
-    public override int importance => 1;
+    public static new int importance => 1;
     public override object infos { get; set; } = new FunctionReturnInfos();
-    public FunctionReturn(string line) : base(line)
+    public FunctionReturn(string line, Function? parent = null) : base(line, parent)
     {
         if (!IsExpression(line))
         {
@@ -13,7 +13,8 @@ public partial class FunctionReturn : ExpressionTemplate
         Match match = ExpressionRegex().Match(line);
         if (match.Success && this.infos is FunctionReturnInfos infos)
         {
-            infos.returnValue = new Value(match.Groups[1].Value).infos;
+            infos.returnValue = new Value(match.Groups[1].Value, parent).infos;
+            Program.DebugPrint($"Function return parsed. ReturnValue: {infos.returnValue.type} ({infos.returnValue.preProcessedValue ?? infos.returnValue.localVarName})");
         }
     }
     public static new bool IsExpression(string line)

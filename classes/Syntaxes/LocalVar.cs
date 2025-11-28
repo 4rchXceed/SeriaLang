@@ -2,26 +2,47 @@ using System.Text.RegularExpressions;
 
 public partial class LocalVariableExpression : ExpressionTemplate
 {
-    public override int importance => 1;
+    public static new int importance => 1;
     public override object infos { get; set; } = new LocalVariableExpressionInfos();
-    public LocalVariableExpression(string line) : base(line)
+    public LocalVariableExpression(string line, Function? parent = null) : base(line, parent)
     {
         if (!IsExpression(line))
         {
             Typer.InternalError("Tried to parse a non-local-variable expression as local variable: " + line, 1002, true);
         }
-        Match match = ExpressionRegex().Match(line);
-        if (match.Success && this.infos is LocalVariableExpressionInfos infos)
+        Match normalMatch = ExpressionRegex().Match(line);
+        Match globalAsNameMatch = GlobalVarAsLocalName().Match(line);
+        if (globalAsNameMatch.Success)
         {
-            infos.type = match.Groups[1].Value;
-            infos.name = match.Groups[2].Value;
-            infos.initialValue = new Value(match.Groups[3].Value).infos;
+            if (globalAsNameMatch.Success && this.infos is LocalVariableExpressionInfos infos2)
+            {
+                infos2.type = globalAsNameMatch.Groups[1].Value;
+                infos2.name = new Value(globalAsNameMatch.Groups[2].Value, parent).infos.preProcessedValue; // Use the exact name from the global variable list to avoid case sensitivity issues
+                infos2.initialValue = new Value(globalAsNameMatch.Groups[3].Value, parent).infos;
+                if (infos2.name != null)
+                {
+                    Typer.variables.Add(infos2.name);
+                }
+                Typer.localVariables.Add(infos2);
+            }
+            else
+            {
+                Typer.InternalError("Failed to parse local variable expression: " + line, 1003, true);
+            }
+        }
+        else if (normalMatch.Success && this.infos is LocalVariableExpressionInfos infos)
+        {
+            infos.type = normalMatch.Groups[1].Value;
+            infos.name = normalMatch.Groups[2].Value;
+            infos.initialValue = new Value(normalMatch.Groups[3].Value, parent).infos;
+            Program.DebugPrint($"Local variable parsed. Type: {infos.type}, Name: {infos.name}, InitialValue: {infos.initialValue.type} ({infos.initialValue.preProcessedValue ?? infos.initialValue.localVarName})");
             Typer.variables.Add(infos.name);
+            Typer.localVariables.Add(infos);
         }
     }
     public static new bool IsExpression(string line)
     {
-        return ExpressionRegex().IsMatch(line);
+        return ExpressionRegex().IsMatch(line) || GlobalVarAsLocalName().IsMatch(line);
     }
 
     public class LocalVariableExpressionInfos : ExpressionTemplateInfos
@@ -31,6 +52,8 @@ public partial class LocalVariableExpression : ExpressionTemplate
         public string? name { get; set; } = null;
     }
 
-    [GeneratedRegex("^(.*)\\s+(.*)\\s*=\\s*(.*)$")]
+    [GeneratedRegex("^([^\n ]*)\\s+([^\n ]*)\\s*=\\s*(.*)$")]
     public static new partial Regex ExpressionRegex();
+    [GeneratedRegex("^([^\n ]*)\\s+{(.*)}\\s*=\\s*(.*)$")]
+    public static partial Regex GlobalVarAsLocalName();
 }

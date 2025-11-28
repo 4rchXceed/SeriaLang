@@ -2,13 +2,18 @@ using System.Text.RegularExpressions;
 
 public partial class ExpressionTemplate
 {
-    public virtual int importance => 0; // Higher means if two expressions are in conflict, the one with higher importance wins (e.g. function invoke is a less important as complex expression)
+    public static int importance => 0; // Higher means if two expressions are in conflict, the one with higher importance wins (e.g. function invoke is a less important as complex expression)
 
     public string line;
     public virtual object infos { get; set; } = new ExpressionTemplateInfos();
-
-    public ExpressionTemplate(string line)
+    public bool doNotAddToLines = false; // If true, this expression will not be added to the function lines (e.g. function invoke that is inlined)
+    public ExpressionTemplate(string? line, Function? parent = null)
     {
+        if (line is null)
+        {
+            this.line = "";
+            return;
+        }
         this.line = line;
         // infos = Parse(line);
     }

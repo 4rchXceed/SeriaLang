@@ -26,13 +26,29 @@
 
 - TypeError: Argument Count in function abc must be an abc, got: xyz (Code: 34), Type: TypeError
 
+- TypeError: Function " + funName + " already defined (Code: 35), Type: TypeError
+
+- TypeError: Function abc not found (Code: 36), Type: TypeError, needed for as code (ascode flag) function.
+
+- TypeError: Parent function is null (Code: 37), Type: InternalError. (This usually means that the function is called in a for loop, as value, or if, please use a "whole line" to call them: Function()<>).
+
+- TypeError: LocalVar cannot be used as function argument in ascode function (Code: 38), Type: TypeError
+
+- TypeError: Type mismatch abc is of type abc but was used as type abc (Code 39 [MIKUUUU!]), Type: TypeError. This usually means that you are trying to assign a value of one type to a variable of another type, or passing an argument of the wrong type to a function.
+
+
 ## Import Error (CodePrefix: 40)
 - Import file abc does not exist (Code 41), Type: ImportError
 
 - File already imported (Code 42), Type: ImportWarning
 
+- ImportError: The import folder abc does not exist (Code: 43), Type: ImportError
+
 ## .uchc Files error (UniversalCompilatorHeaderCompiler) (CodePrefix: 50)
 - CustomDefineError: Custom define name abc is already used by another custom define or function (Code: 51), Type: CustomDefineError
+
+## Name error (CodePrefix: 60)
+- NameError: Global variable abc not found (Code: 61), Type: NameError
 
 ## Internal (CodePrefix 1000)
 - Expression is not an ExpressionTemplate (Code: 1001), Type: InternalError

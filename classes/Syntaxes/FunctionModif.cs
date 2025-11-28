@@ -1,21 +1,27 @@
 using System.Text.RegularExpressions;
 
-public partial class FunctionModificationExpression : ExpressionTemplate
+public partial class VariableModificationExpression : ExpressionTemplate
 {
-    public override int importance => 1;
-    public override object infos { get; set; } = new FunctionModificationExpressionInfos();
-    public FunctionModificationExpression(string line) : base(line)
+    public static new int importance => 1;
+    public override object infos { get; set; } = new VariableModificationExpressionInfos();
+    public VariableModificationExpression(string line, Function? parent = null) : base(line)
     {
         if (!IsExpression(line))
         {
-            Typer.InternalError("Tried to parse a non-function-modification expression as function modification: " + line, 1002, true);
+            Typer.InternalError("Tried to parse a non-variable-modification expression as variable modification: " + line, 1002, true);
         }
         Match match = ExpressionRegex().Match(line);
-        if (match.Success && this.infos is FunctionModificationExpressionInfos infos)
+        if (match.Success && this.infos is VariableModificationExpressionInfos infos)
         {
-            infos.variableName = match.Groups[1].Value;
+            string? preProcessed = null;
+            if (match.Groups[1].Value.StartsWith("{"))
+            {
+                preProcessed = new Value(match.Groups[1].Value.Remove(0, 1).TrimEnd('}'), parent).preProcessedValue;
+            }
+            infos.variableName = preProcessed != null ? preProcessed.ToString() : match.Groups[1].Value;
             infos.functionName = match.Groups[2].Value;
-            Value argCountVal = new Value(match.Groups[3].Value);
+            Value argCountVal = new Value(match.Groups[3].Value, parent);
+            Program.DebugPrint($"Parsed argument count value for function modification: {match.Groups[3].Value} as type {argCountVal.type} with preProcessedValue {argCountVal.preProcessedValue}");
             if (argCountVal.type == "Int")
             {
                 if (argCountVal.preProcessedValue != null && argCountVal.preProcessedValue != "")
@@ -42,7 +48,7 @@ public partial class FunctionModificationExpression : ExpressionTemplate
         return ExpressionRegex().IsMatch(line);
     }
 
-    public class FunctionModificationExpressionInfos : ExpressionTemplateInfos
+    public class VariableModificationExpressionInfos : ExpressionTemplateInfos
     {
         public string? variableName { get; set; } = null;
         public string? functionName { get; set; } = null;

@@ -2,9 +2,9 @@ using System.Text.RegularExpressions;
 
 public partial class IfExpression : ExpressionTemplate
 {
-    public override int importance => 1;
+    public static new int importance => 2;
     public override object infos { get; set; } = new IfExpressionInfos();
-    public IfExpression(string line) : base(line)
+    public IfExpression(string line, Function? parent = null) : base(line)
     {
         if (!IsExpression(line))
         {
@@ -14,9 +14,10 @@ public partial class IfExpression : ExpressionTemplate
         if (match.Success && this.infos is IfExpressionInfos infos)
         {
             infos.condition = new ConditionExpression(match.Groups[1].Value).infos;
+            Program.DebugPrint($"If condition parsed. Condition: {match.Groups[1].Value}");
             if (FunctionInvocationExpression.IsExpression(match.Groups[2].Value))
             {
-                infos.functionInvocation = new FunctionInvocationExpression(match.Groups[2].Value);
+                infos.functionInvocation = new FunctionInvocationExpression(match.Groups[2].Value).infos as FunctionInvocationExpression.FunctionInvocationExpressionInfos;
             }
             else
             {
@@ -36,7 +37,7 @@ public partial class IfExpression : ExpressionTemplate
     public class IfExpressionInfos : ExpressionTemplateInfos
     {
         public ConditionExpression.ConditionInfos? condition { get; set; } = null;
-        public FunctionInvocationExpression? functionInvocation { get; set; } = null;
+        public FunctionInvocationExpression.FunctionInvocationExpressionInfos? functionInvocation { get; set; } = null;
     }
 
     [GeneratedRegex("^If\\s+\\((.*)\\):\\s+(.*)$")]

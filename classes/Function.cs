@@ -10,10 +10,14 @@ public class Function
     public int lineStart = 0;
     public List<FunctionArg> functionArgs = new List<FunctionArg>();
     public FunctionInfos? infos = null;
-    public Function(string name, List<FunctionArg> functionArgs)
+    public bool isAsCode = false;
+    public List<string>? flags = null; // e.g. ["loop"]
+    public Function(string name, List<FunctionArg> functionArgs, bool isAsCode = false, List<string>? flags = null)
     {
         this.name = name;
         this.functionArgs = functionArgs;
+        this.isAsCode = isAsCode;
+        this.flags = flags;
     }
 
     public List<object> GetLinesSerializable()
@@ -39,22 +43,63 @@ public class Function
         public List<FunctionArg.FunctionArgInfos>? functionArgs { get; set; } = null;
         public List<object>? lines { get; set; } = null;
         public int lineStart = 0;
+        public bool isAsCode { get; set; } = false;
+        public List<string>? flags { get; set; } = null;
     }
 
     public void Compile(List<Type> expressions)
     {
+        GlobalReplaceVar? selfVar = Typer.globalVars.Find(v => v.name == "self");
+        FunctionInvocationExpression.FunctionInvocationExpressionInfos selfFunctionInvocation = new FunctionInvocationExpression.FunctionInvocationExpressionInfos
+        {
+            functionName = name,
+            argumentsValues = [], // No arguments for self
+        };
+        Value selfVal = new Value(null);
+        selfVal.type = "CodeBlock";
+        selfVal.functionInvocation = selfFunctionInvocation;
+        selfVal.infos = new Value.ValueInfos()
+        {
+            type = "CodeBlock",
+            localVarName = "self",
+            isFunctionRawCode = false,
+            functionInvocation = selfFunctionInvocation,
+        };
+
+        if (selfVar is null)
+        {
+            selfVar = new GlobalReplaceVar(null);
+            selfVar.name = "self";
+            selfVar.value = selfVal;
+            selfVar.infos = new GlobalReplaceVar.GlobalReplaceVarInfos()
+            {
+                name = "self",
+                value = selfVal.infos,
+            };
+            Typer.globalVars.Add(selfVar);
+        }
+        else
+        {
+            selfVar.infos = new GlobalReplaceVar.GlobalReplaceVarInfos()
+            {
+                name = "self",
+                value = selfVal.infos,
+            }; // Update infos
+            selfVar.value = selfVal; // Update value
+        }
+        Program.DebugPrint($"Compiling function: {name} starting at line {lineStart} with {insideCode.Count} lines.");
         for (int lineNumber = 0; lineNumber < insideCode.Count; lineNumber++)
         {
             string line = insideCode[lineNumber];
             Typer.currentContext.lineCode = line;
-            Typer.currentContext.line = lineNumber + lineStart;
+            Typer.currentContext.Line = lineNumber + lineStart;
             bool expressionFound = false;
-            List<ExpressionTemplate> expressionFounds = new List<ExpressionTemplate>();
+            Dictionary<Type, int> expressionFounds = new Dictionary<Type, int>();
+
             foreach (Type expression in expressions)
             {
                 if (typeof(ExpressionTemplate).IsAssignableFrom(expression))
                 {
-
                     MethodInfo? method = expression.GetMethod("IsExpression", BindingFlags.Public | BindingFlags.Static);
                     if (method == null)
                     {
@@ -62,18 +107,11 @@ public class Function
                         return; // To please the compiler
                     }
                     bool isExpression = (bool)method.Invoke(null, [line])!;
-                    if (isExpression)
+                    if (isExpression && !(expression.GetProperty("doNotAddToLines", BindingFlags.Public | BindingFlags.Instance)?.GetValue(Activator.CreateInstance(expression, [line, this])) is bool doNotAdd && doNotAdd))
                     {
-                        object? instance = Activator.CreateInstance(expression, line);
-                        if (instance is ExpressionTemplate expressionTemplate)
-                        {
-                            expressionFounds.Add(expressionTemplate);
-                            expressionFound = true;
-                        }
-                        else
-                        {
-                            Typer.InternalError("Failed to create instance of ExpressionTemplate: " + expression.Name, 1002);
-                        }
+                        int importance = expression.GetProperty("importance", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) is int val ? val : 0;
+                        Program.DebugPrint($"Expression match found: {expression.Name} with importance {importance} for line: {line}");
+                        expressionFounds.Add(expression, importance);
                     }
                 }
                 else
@@ -84,42 +122,73 @@ public class Function
             if (expressionFounds.Count > 1)
             {
                 int highestImportance = -1;
-                ExpressionTemplate? bestExpression = null;
-                foreach (ExpressionTemplate expr in expressionFounds)
+                Type? bestExpression = null;
+                foreach (var expr in expressionFounds)
                 {
-                    if (expr.importance > highestImportance)
+                    if (expr.Value > highestImportance)
                     {
-                        highestImportance = expr.importance;
-                        bestExpression = expr;
+                        highestImportance = expr.Value;
+                        bestExpression = expr.Key;
                     }
                 }
                 if (bestExpression != null)
                 {
-                    lines.Add(bestExpression);
+                    object? instance = Activator.CreateInstance(bestExpression, [line, this]);
+                    if (instance is ExpressionTemplate expressionTemplate)
+                    {
+                        lines.Add(expressionTemplate);
+                        expressionFound = true;
+                        Program.DebugPrint($"Multiple expression matches found. Selected {bestExpression.Name} with highest importance {highestImportance} for line: {line}");
+                    }
+                    else
+                    {
+                        Typer.InternalError("Failed to create instance of ExpressionTemplate: " + instance?.GetType().Name, 1002);
+                    }
                 }
             }
             else
             {
                 if (expressionFounds.Count == 1)
                 {
-                    lines.Add(expressionFounds[0]);
+                    Type bestExpression = expressionFounds.Keys.First();
+                    object? instance = Activator.CreateInstance(bestExpression, [line, this]);
+                    if (instance is ExpressionTemplate expressionTemplate)
+                    {
+                        if (instance is not null && !(instance as ExpressionTemplate)!.doNotAddToLines)
+                        {
+                            lines.Add(expressionTemplate);
+                        }
+                        expressionFound = true;
+                        Program.DebugPrint($"Expression match found. Selected {bestExpression.Name} for line: {line}");
+                    }
+                    else
+                    {
+                        Typer.InternalError("Failed to create instance of ExpressionTemplate: " + instance?.GetType().Name, 1002);
+                    }
                 }
             }
             if (!expressionFound)
             {
-                if (Program.argsGlobal.Contains("-c+=unknown-expression-warning-only"))
-                {
-                    Typer.CodeWarning("Unknown expression found in function (No match, please refer to the documentation)", 21);
-                }
-                else
-                {
-                    Typer.CodeError("Unknown expression found in function (No match, please refer to the documentation)", 21);
-                }
+                Typer.CodeError("Unknown expression found in function (No match, please refer to the documentation)", 21);
             }
         }
         List<FunctionArg.FunctionArgInfos> functionArgInfos = new List<FunctionArg.FunctionArgInfos>();
         foreach (FunctionArg arg in functionArgs)
         {
+            var localVarInfo = new LocalVariableExpression.LocalVariableExpressionInfos
+            {
+                type = arg.type,
+                name = arg.name,
+                initialValue = new Value.ValueInfos
+                {
+                    type = arg.type,
+                    preProcessedValue = "0", // Default initial value
+                }
+            };
+            if (localVarInfo != null)
+            {
+                Typer.localVariables.Add(localVarInfo);
+            }
             functionArgInfos.Add(arg.infos);
         }
         infos = new FunctionInfos
@@ -127,7 +196,10 @@ public class Function
             name = name,
             functionArgs = functionArgInfos,
             lines = GetLinesSerializable(),
-            lineStart = lineStart
+            lineStart = lineStart,
+            isAsCode = isAsCode,
+            flags = flags,
         };
+        Program.DebugPrint($"Function {name} compiled with {lines.Count} expressions.");
     }
 }

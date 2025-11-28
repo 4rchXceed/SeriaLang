@@ -42,6 +42,7 @@ public partial class FunctionArg
             string argType = match.Groups[1].Value;
             string argName = match.Groups[2].Value;
             functionArgs.Add(new FunctionArg(argType, argName));
+            Program.DebugPrint($"Function argument created. Type: {argType}, Name: {argName}");
         }
         return functionArgs;
     }
