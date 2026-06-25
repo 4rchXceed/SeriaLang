@@ -17,7 +17,7 @@ public partial class IfExpression : ExpressionTemplate
             Program.DebugPrint($"If condition parsed. Condition: {match.Groups[1].Value}");
             if (FunctionInvocationExpression.IsExpression(match.Groups[2].Value))
             {
-                infos.functionInvocation = new FunctionInvocationExpression(match.Groups[2].Value).infos as FunctionInvocationExpression.FunctionInvocationExpressionInfos;
+                infos.functionInvocation = new FunctionInvocationExpression(match.Groups[2].Value, parent).infos as FunctionInvocationExpression.FunctionInvocationExpressionInfos;
             }
             else
             {

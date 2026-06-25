@@ -20,3 +20,5 @@ projects/
 bootstrap_compiled.sh
 bundle/
 *.ucobject
+
+.vscode/

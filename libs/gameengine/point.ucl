@@ -1,0 +1,38 @@
+%import libmc/summon.uchc
+%import libmc/entity/tp.uchc
+%import libmc/asat.uchc
+%import libmc/execute.uchc
+%import libmc/executeas.uchc
+%import libmc/executeat.uchc
+%import libmc/print.uchc
+
+%import GameEngine/utils.ucl
+%import GameEngine/game_engine.ucl
+
+// Creates a mesh entity with the given id, you can then use other functions to manipulate it.
+ascode fun CreateMesh(String id; String materialId; String then; String entityData;):
+    SummonData()<$::materialId; "~ ~ ~"; &"{Tags:['${$::id}']${$::entityData}}">
+    Execute()<$::then>
+CreateMesh
+
+// Move a static mesh entity by the given amount of units along the x and y axes.
+ascode fun MoveStatic(String id; Float x; Float y;):
+    AsAt()<&"@e[tag=${$::id}]"; <%TpEntity()<"@s"; &"~${$::x} ~ ~${$::y}">%>>
+MoveStatic
+
+// Set the position of a static mesh entity to the given coordinates (relative to the game center).
+ascode fun SetPos(String id; Float x; Float y;):
+    At()<$::gameCenterEntity; <%As()<&"@e[tag=${$::id}]"; <%TpEntity()<"@s"; &"~${$::x} ~ ~${$::y}">%>>%>>
+SetPos
+
+// Apply gravity to a static mesh entity, making it fall downwards, except if it reaches the ground.
+// TODO: Add collision detection with layers
+// TODO (2): Make gravity configurable
+ascode fun MakeGravity(String id;):
+    InBounds()<$::id; <%Gravity()<$::id; 1>%>>
+MakeGravity
+
+// _internal
+ascode fun Gravity(String id; Int gravity;):
+    MoveStatic()<$::id; 0; $::gravity>
+Gravity
